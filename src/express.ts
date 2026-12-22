@@ -3,10 +3,21 @@ import type { SentinelConfig, SentinelResult } from "./types";
 import { createSentinel } from "./sentinel";
 import { inspectBlocking, inspectInBackground } from "./middleware";
 
-declare module "express-serve-static-core" {
-  interface Request {
-    sentinel?: SentinelResult | null;
+declare global {
+  namespace Express {
+    interface Request {
+      sentinel?: SentinelResult | null;
+    }
   }
+}
+
+/**
+ * `req.ip`, when the app says which proxies to trust. With `trust proxy` unset
+ * it may be your load balancer; with `true` callers can choose it.
+ */
+function trustedIp(req: ExpressRequest): string | undefined {
+  const trust = req.app.get("trust proxy") as unknown;
+  return trust && trust !== true ? req.ip : undefined;
 }
 
 export function sentinel(config: SentinelConfig): RequestHandler {
@@ -41,12 +52,12 @@ export function sentinel(config: SentinelConfig): RequestHandler {
 
     if (mode === "background") {
       req.sentinel = null;
-      void inspectInBackground(client, config, webRequest);
+      void inspectInBackground(client, config, webRequest, trustedIp(req));
       next();
       return;
     }
 
-    req.sentinel = await inspectBlocking(client, config, webRequest);
+    req.sentinel = await inspectBlocking(client, config, webRequest, trustedIp(req));
     next();
   };
 }

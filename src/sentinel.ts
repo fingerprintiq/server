@@ -1,3 +1,4 @@
+import { redactHeaders } from "./headers";
 import type { SentinelConfig, SentinelResult } from "./types";
 
 const DEFAULT_ENDPOINT = "https://fingerprintiq.com/v1/sentinel/inspect";
@@ -40,6 +41,28 @@ function matchesAny(matchers: NonNullable<SentinelConfig["ignorePaths"]>, path: 
   return false;
 }
 
+function trustedClientIp(config: SentinelConfig, request: Request, ip?: string): string | undefined {
+  try {
+    const configured = config.clientIp?.(request);
+    if (configured) return configured;
+  } catch {
+    // User supplied errors should not affect the request path.
+  }
+  if (ip) return ip;
+  // Only the Workers runtime sets `cf`, and Cloudflare overwrites this header.
+  return "cf" in request && request.cf ? request.headers.get("cf-connecting-ip") ?? undefined : undefined;
+}
+
+/** What a signature can cover besides headers. The query string itself stays here. */
+function signedComponents(config: SentinelConfig, url: URL, request: Request) {
+  if (!request.headers.has("signature-input")) return {};
+  return {
+    authority: config.authority ?? url.host,
+    scheme: url.protocol.slice(0, -1),
+    hasQuery: url.search !== "",
+  };
+}
+
 export function createSentinel(config: SentinelConfig) {
   const endpoint = config.endpoint ?? DEFAULT_ENDPOINT;
   const timeout = config.timeout ?? DEFAULT_TIMEOUT_MS;
@@ -49,9 +72,8 @@ export function createSentinel(config: SentinelConfig) {
   const aggregateOnlyPaths = [...DEFAULT_AGGREGATE_ONLY_PATHS, ...(config.aggregateOnlyPaths ?? [])];
 
   return {
-    async inspect(request: Request): Promise<SentinelResult | null> {
-      const headers: Record<string, string> = {};
-      request.headers.forEach((value, key) => { headers[key] = value; });
+    /** `ip`: the caller's address, if you have it from a source callers cannot forge. */
+    async inspect(request: Request, ip?: string): Promise<SentinelResult | null> {
       const url = new URL(request.url);
       const path = url.pathname;
       if (matchesAny(ignorePaths, path, request)) return null;
@@ -67,9 +89,11 @@ export function createSentinel(config: SentinelConfig) {
           headers: { "Content-Type": "application/json", "X-API-Key": config.apiKey },
           body: JSON.stringify({
             userAgent: request.headers.get("user-agent") ?? "",
-            headers,
+            headers: redactHeaders(request.headers),
             method: request.method,
             path,
+            ip: trustedClientIp(config, request, ip),
+            ...signedComponents(config, url, request),
             aggregateOnly,
             rawSampleRate,
           }),

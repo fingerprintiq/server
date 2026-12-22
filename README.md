@@ -102,6 +102,45 @@ app.get('/protected/data', (c) => {
 
 Both middlewares share the same classification engine. Background mode keeps API handlers fast; blocking mode sets `c.get('sentinel')` / `req.sentinel` for inline enforcement.
 
+## Verified Agents
+
+`agent` says which known agent, crawler, SDK or CLI the request claims to be, and whether that claim is proven.
+
+```typescript
+const { agent } = result;
+
+if (agent?.contradicted) {
+  // Says it is GPTBot, for example, but its own signature disproves it.
+} else if (agent?.verified) {
+  // Proven by signature or by the operator's published IP list.
+  console.log(agent.operator, agent.name, agent.purpose); // "OpenAI" "GPTBot" "training"
+} else if (agent) {
+  // Only a claim. Anyone can send this user agent.
+  console.log(agent.reason); // "ip_outside_published_ranges"
+}
+```
+
+| `verification` | What was checked |
+|------|-------------|
+| `signature` | A [Web Bot Auth](https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/) signature (Ed25519), against the key the agent publishes on its own domain |
+| `ip_range` | The caller's IP is in the list the operator publishes for that agent |
+| `null` | Nothing is proven. `reason` says why |
+
+`purpose` is `training`, `search`, `user_action`, `preview`, `seo`, `framework`, `sdk` or `cli`. It is `null` for a signed agent we have no record of. In that case `name` is the domain that signed: the signature proves who sent the request, not that they are friendly.
+
+Two options affect verification:
+
+- `authority`: the public host callers use, such as `api.example.com`. Set it if a proxy rewrites `Host`, or real signed agents will show up as `contradicted`. Also set it if your server accepts any `Host`, because otherwise a signature made for another site can be replayed to you.
+- `clientIp`: a function that returns the caller's IP from a source callers cannot forge. IP lists are only checked when this is known. On Cloudflare Workers it is automatic. In Express it is automatic when `trust proxy` names your proxies (not `true`).
+
+Limits: a signature can be reused until it expires, because we do not track nonces. A signature that covers the query string is only checked when the URL has none, because the query string is never sent to us. Only Ed25519 signatures are supported.
+
+## What Is Sent
+
+Sentinel fingerprints which headers a request carries, so every header **name** is sent. Values are replaced with `[redacted]` before they leave your server, except these: `user-agent`, `host`, `cf-connecting-ip`, `x-real-ip`, `x-forwarded-for`, `cf-ipcountry`, `cf-ja4`, `signature`, `signature-input`, `signature-agent` and `content-digest`. The method and path are sent; the query string and body are not.
+
+Versions before 0.5.0 sent every header value, including `Cookie` and `Authorization`. Please upgrade.
+
 ## Programmatic Usage
 
 ```typescript
@@ -120,12 +159,12 @@ if (result) {
 
 | Type | Description |
 |------|-------------|
-| `BROWSER_HUMAN` | Real browser with human timing patterns |
-| `BROWSER_AUTOMATED` | Real browser but automated (Puppeteer, Playwright) |
-| `AI_AGENT` | AI agent framework (LangChain, CrewAI, AutoGen) |
+| `BROWSER_HUMAN` | Looks like an ordinary browser |
+| `BROWSER_AUTOMATED` | Automated browser (Puppeteer, Playwright) |
+| `AI_AGENT` | AI agent acting for a user (ChatGPT-User, Claude-User), an agent framework, or any request with a valid agent signature |
 | `CLI_TOOL` | Command-line tool (curl, httpie, wget) |
 | `SDK_CLIENT` | Server-side SDK (python-requests, node-fetch, Go net/http) |
-| `BOT_SCRAPER` | Web scraper or crawler |
+| `BOT_SCRAPER` | Crawler, link-preview bot or scraper |
 | `UNKNOWN` | Insufficient signals to classify |
 
 ## Classification Details
@@ -149,6 +188,15 @@ interface SentinelResult {
     likelyBrowser: boolean;
     isDatacenter: boolean;
   };
+  agent?: {
+    name: string;                // "GPTBot"
+    operator: string;            // "OpenAI"
+    purpose: AgentPurpose | null;
+    verified: boolean;
+    verification: 'signature' | 'ip_range' | null;
+    contradicted: boolean;
+    reason: string | null;
+  } | null;
 }
 ```
 
