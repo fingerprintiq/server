@@ -36,6 +36,20 @@ app.get('/api/data', (c) => {
 });
 ```
 
+## Verify webhooks
+
+```typescript
+import { verifyWebhook } from '@fingerprintiq/server';
+
+const event = verifyWebhook({
+  body: await request.text(), // the raw body
+  headers: request.headers,
+  secret: process.env.FIQ_WEBHOOK_SECRET!,
+});
+```
+
+Throws `WebhookVerificationError` if the signature is wrong or the request is more than 5 minutes old. Needs Node.js, or `nodejs_compat` on Cloudflare Workers. See the [webhook docs](https://docs.fingerprintiq.com/api/webhooks).
+
 ## Quick Start (Express)
 
 ```typescript
