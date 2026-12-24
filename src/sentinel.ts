@@ -1,4 +1,5 @@
 import { redactHeaders } from "./headers";
+import { maskPath, signsPath } from "./paths";
 import type { SentinelConfig, SentinelResult } from "./types";
 
 const DEFAULT_ENDPOINT = "https://fingerprintiq.com/v1/sentinel/inspect";
@@ -91,7 +92,7 @@ export function createSentinel(config: SentinelConfig) {
             userAgent: request.headers.get("user-agent") ?? "",
             headers: redactHeaders(request.headers),
             method: request.method,
-            path,
+            path: signsPath(request.headers.get("signature-input")) ? path : maskPath(path),
             ip: trustedClientIp(config, request, ip),
             ...signedComponents(config, url, request),
             aggregateOnly,

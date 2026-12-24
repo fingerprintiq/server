@@ -25,6 +25,22 @@ async function inspect(request: Request, config: Partial<SentinelConfig> = {}) {
 }
 
 describe("what the SDK sends", () => {
+  it("masks secrets and IDs in the path, except for a signature that covers it", async () => {
+    const url = "https://api.example.com/api/auth/reset-password/9f8a7b6c5d4e3f2a1b0c";
+    expect((await inspect(new Request(url))).path).toBe("/api/auth/reset-password/[redacted]");
+
+    const signed = (components: string) => inspect(new Request(url, { headers: { "signature-input": `s=(${components})` } }));
+    expect((await signed('"@authority"')).path).toBe("/api/auth/reset-password/[redacted]");
+    expect((await signed('"@authority" "@path"')).path).toBe("/api/auth/reset-password/9f8a7b6c5d4e3f2a1b0c");
+  });
+
+  it("matches ignorePaths against the real path", async () => {
+    const bodies = captureBodies();
+    const client = createSentinel({ apiKey: "k", ignorePaths: [/^\/hooks\/a1b2c3d4e5f6a7b8c9d0/] });
+    await client.inspect(new Request("https://api.example.com/hooks/a1b2c3d4e5f6a7b8c9d0"));
+    expect(bodies).toHaveLength(0);
+  });
+
   it("never sends the values of secret or unknown headers", async () => {
     const body = await inspect(new Request("https://api.example.com/data?token=s3cret", {
       headers: {
