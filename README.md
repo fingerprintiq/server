@@ -124,7 +124,7 @@ Both middlewares share the same classification engine. Background mode keeps API
 const { agent } = result;
 
 if (agent?.contradicted) {
-  // Says it is GPTBot, for example, but its own signature disproves it.
+  // Says it is Claude-Agent, for example, but a signature or Anthropic's own IP list disproves it.
 } else if (agent?.verified) {
   // Proven by signature or by the operator's published IP list.
   console.log(agent.operator, agent.name, agent.purpose); // "OpenAI" "GPTBot" "training"
@@ -134,20 +134,22 @@ if (agent?.contradicted) {
 }
 ```
 
+`agent.identity` has the same answer in one word: `signed`, `ip_verified`, `declared` or `contradicted`. `agent.summary` explains it in a sentence, and `agent.evidence` lists what was checked. All reasons are in the [Sentinel guide](https://docs.fingerprintiq.com/guides/sentinel#reasons).
+
 | `verification` | What was checked |
 |------|-------------|
 | `signature` | A [Web Bot Auth](https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/) signature (Ed25519), against the key the agent publishes on its own domain |
 | `ip_range` | The caller's IP is in the list the operator publishes for that agent |
 | `null` | Nothing is proven. `reason` says why |
 
-`purpose` is `training`, `search`, `user_action`, `preview`, `seo`, `framework`, `sdk` or `cli`. It is `null` for a signed agent we have no record of. In that case `name` is the domain that signed: the signature proves who sent the request, not that they are friendly.
+`purpose` is `training`, `search`, `user_action`, `preview`, `seo`, `ads`, `framework`, `sdk` or `cli`. It is `null` for a signed agent we have no record of. In that case `name` is the domain that signed: the signature proves who sent the request, not that they are friendly.
 
 Two options affect verification:
 
 - `authority`: the public host callers use, such as `api.example.com`. Set it if a proxy rewrites `Host`, or real signed agents will show up as `contradicted`. Also set it if your server accepts any `Host`, because otherwise a signature made for another site can be replayed to you.
-- `clientIp`: a function that returns the caller's IP from a source callers cannot forge. IP lists are only checked when this is known. On Cloudflare Workers it is automatic. In Express it is automatic when `trust proxy` names your proxies (not `true`).
+- `clientIp`: a function that returns the caller's IP from a source callers cannot forge. IP lists are only checked when this is known. On Cloudflare Workers it is automatic. In Express it is automatic when `trust proxy` names your proxies (not `true`). It must be the caller's own address: if it returns your proxy's, real agents can show up as `contradicted`.
 
-Limits: a signature can be reused until it expires, because we do not track nonces. A signature that covers the query string is only checked when the URL has none, because the query string is never sent to us. Only Ed25519 signatures are supported.
+Limits: a signature that carries a nonce is accepted from one address only. One without a nonce can be reused until it expires. A signature that covers the query string is only checked when the URL has none, because the query string is never sent to us. Only Ed25519 signatures are supported.
 
 ## What Is Sent
 
@@ -210,6 +212,9 @@ interface SentinelResult {
     verification: 'signature' | 'ip_range' | null;
     contradicted: boolean;
     reason: string | null;
+    identity?: 'signed' | 'ip_verified' | 'declared' | 'contradicted';
+    summary?: string;
+    evidence?: AgentEvidence;
   } | null;
 }
 ```
