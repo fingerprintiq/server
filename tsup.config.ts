@@ -5,6 +5,7 @@ export default defineConfig({
     index: "src/index.ts",
     hono: "src/hono.ts",
     express: "src/express.ts",
+    proxy: "src/proxy.ts",
   },
   format: ["cjs", "esm"],
   dts: true,

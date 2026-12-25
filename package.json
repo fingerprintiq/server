@@ -1,6 +1,6 @@
 {
   "name": "@fingerprintiq/server",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Server-side request fingerprinting middleware — classify API callers as browsers, AI agents, CLI tools, or bots",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -20,6 +20,11 @@
       "types": "./dist/express.d.ts",
       "import": "./dist/express.mjs",
       "require": "./dist/express.js"
+    },
+    "./proxy": {
+      "types": "./dist/proxy.d.ts",
+      "import": "./dist/proxy.mjs",
+      "require": "./dist/proxy.js"
     }
   },
   "files": [
@@ -30,6 +35,7 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "prepublishOnly": "pnpm build"
   },

@@ -23,6 +23,13 @@ function runInBackground(c: Context, task: Promise<void>): void {
   void task;
 }
 
+declare module "hono" {
+  interface ContextVariableMap {
+    /** Set by `sentinel()`. Always null in background mode, where nobody waits for the answer. */
+    sentinel: SentinelResult | null;
+  }
+}
+
 export function sentinel(config: SentinelConfig) {
   const client = createSentinel(config);
   const mode = config.mode ?? "background";
