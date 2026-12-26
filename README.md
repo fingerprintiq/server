@@ -36,6 +36,19 @@ app.get('/api/data', (c) => {
 });
 ```
 
+## Identify through your own domain
+
+Serves the browser SDK's calls from a path on your site, so ad blockers let them pass and Safari keeps the visitor token for up to 400 days.
+
+```typescript
+// Next.js: app/visit/[...path]/route.ts
+import { createProxy } from '@fingerprintiq/server/proxy';
+
+export const POST = createProxy({ secretKey: process.env.FINGERPRINTIQ_SECRET_KEY! });
+```
+
+In the page, set `endpoint: '/visit'`. Express, Hono, Cloudflare Workers and other hosts are in [the guide](https://docs.fingerprintiq.com/guides/own-domain).
+
 ## Verify webhooks
 
 ```typescript
