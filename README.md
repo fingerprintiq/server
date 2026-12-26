@@ -36,6 +36,27 @@ app.get('/api/data', (c) => {
 });
 ```
 
+## Check a visit
+
+The page sends the `requestId` that `identify()` gave it. Before you act on it, ask us what it was:
+
+```typescript
+import { checkVisit, linkVisit } from '@fingerprintiq/server';
+
+const secretKey = process.env.FINGERPRINTIQ_API_KEY!; // fiq_secret_...
+
+const { visit, isBlocked, needsProof } = await checkVisit(body.requestId, { secretKey, use: 'signup' });
+if (isBlocked) return new Response('We could not create this account.', { status: 403 });
+
+const account = await createAccount({ email: body.email, mustConfirmEmail: needsProof });
+if (visit) await linkVisit(visit.requestId, account.id, { secretKey }); // rules can now count accounts per device
+```
+
+- `isBlocked`: it is a bot, or one of your rules says block.
+- `needsProof`: a rule says challenge, or there is no visit to look at. `problem` says why: `missing`, `unknown`, `used`, `too_old` or `unavailable`.
+
+A `requestId` is good for one signup, for 5 minutes. `checkVisit` tries again when the visit is not saved yet, never throws, and never blocks anybody because we could not be reached.
+
 ## Identify through your own domain
 
 Serves the browser SDK's calls from a path on your site, so ad blockers let them pass and Safari keeps the visitor token for up to 400 days.

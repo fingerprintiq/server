@@ -1,0 +1,167 @@
+const DEFAULT_ENDPOINT = "https://fingerprintiq.com";
+const DEFAULT_MAX_AGE_MS = 5 * 60_000;
+const DEFAULT_TIMEOUT_MS = 2000;
+const TRIES = 3;
+const PAUSE_MS = 400;
+
+interface Found {
+  result: boolean;
+}
+
+/** How many, in the last 5 minutes, hour and day. */
+interface Counts {
+  "5m": number;
+  "1h": number;
+  "24h": number;
+}
+
+/** https://docs.fingerprintiq.com/api/identify#verdicts */
+export interface VisitVerdicts {
+  bot: Found & { probability: number; kind: "crawler" | "automation" | "spoofed_device" | "unknown" | null; name: string | null };
+  vpn: Found & { confidence: number };
+  tor: Found;
+  proxy: Found;
+  relay: Found;
+  incognito: Found;
+  tampering: Found & { anomalyScore: number };
+  headless: Found;
+  virtualMachine: Found;
+  devtools: Found;
+  privacyBrowser: Found & { name: string | null };
+  highActivity: Found;
+  ipBlocklist: Found;
+  velocity?: { distinctIp: Counts; distinctCountry: Counts; events: Counts };
+}
+
+/** What we know about a visit. Every field: https://docs.fingerprintiq.com/api/events */
+export interface Visit {
+  requestId: string;
+  visitorId: string;
+  visitCount: number | null;
+  /** `lowEntropy`: many devices look like this one, so do not treat the ID as one person. */
+  identity: { method: "token" | "exact" | "fuzzy" | "new"; confidence: number; lowEntropy: boolean } | null;
+  linkedId?: string;
+  tag?: unknown;
+  suspect: boolean;
+  /** 0 to 100. */
+  suspectScore: number;
+  suspectReasons?: Record<string, number>;
+  confidence: number;
+  botProbability: number;
+  verdicts: VisitVerdicts;
+  agent: { name: string; identity: string } | null;
+  /** What your rules say. Null when none matched. */
+  decision: { action: "allow" | "flag" | "challenge" | "block"; ruleId: string; ruleName: string; reasons: string[] } | null;
+  ip: string | null;
+  country: string | null;
+  url: string | null;
+  referrer: string | null;
+  /** Unix milliseconds. */
+  timestamp: number;
+}
+
+export interface VisitOptions {
+  /** `fiq_secret_...`, from the environment. Never in the page. */
+  secretKey: string;
+  /** Default https://fingerprintiq.com. */
+  endpoint?: string;
+  /** Longest wait for one try, in milliseconds. Default 2000. */
+  timeout?: number;
+  /** Told when we could not be asked, such as with a wrong key. Default `console.error`. */
+  onError?: (error: Error) => void;
+}
+
+export interface CheckVisitOptions extends VisitOptions {
+  /** What the visit is used for. One visit is good for one signup, and for one login. Default "". */
+  use?: string;
+  /** Oldest visit to accept, in milliseconds. Default 5 minutes. */
+  maxAge?: number;
+}
+
+export interface VisitCheck {
+  /** Null when there is a `problem`. */
+  visit: Visit | null;
+  /** One of your rules says block, or it is a bot. */
+  isBlocked: boolean;
+  /** A rule says challenge, or there is a `problem`. Ask for a confirmed email, a code or the like. */
+  needsProof: boolean;
+  /**
+   * Why there is no visit: the page sent no ID, we do not know the ID, it was
+   * used before, it is too old, or we could not be asked.
+   */
+  problem: "missing" | "unknown" | "used" | "too_old" | "unavailable" | null;
+}
+
+/** One answer from us, or an error after the last try. */
+async function ask(method: string, path: string, body: object, { secretKey, endpoint = DEFAULT_ENDPOINT, timeout = DEFAULT_TIMEOUT_MS }: VisitOptions): Promise<Response> {
+  for (let tries = 1; ; tries++) {
+    const last = tries === TRIES;
+    try {
+      const response = await fetch(`${endpoint.replace(/\/$/, "")}/v1/events/${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeout),
+      });
+      if (response.ok || response.status === 409) return response;
+      // The visit is saved just after the page got its answer.
+      const mayChange = response.status === 404 || response.status === 429 || response.status >= 500;
+      if (last || !mayChange) {
+        if (response.status === 404) return response;
+        throw Object.assign(new Error(`FingerprintIQ answered ${response.status}: ${(await response.text()).slice(0, 200)}`), { final: true });
+      }
+    } catch (error) {
+      if (last || (error as { final?: boolean }).final) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+  }
+}
+
+const report = (error: unknown, { onError = console.error }: VisitOptions) => onError(error instanceof Error ? error : new Error(String(error)));
+
+/**
+ * Check the `requestId` your page sent, before you act on it. Never throws, and
+ * never blocks anybody because of us: without an answer it asks for proof.
+ *
+ * @example
+ * ```typescript
+ * const { visit, isBlocked, needsProof } = await checkVisit(body.requestId, {
+ *   secretKey: process.env.FINGERPRINTIQ_API_KEY!,
+ *   use: "signup",
+ * });
+ * if (isBlocked) return new Response("We could not create this account.", { status: 403 });
+ * ```
+ */
+export async function checkVisit(requestId: unknown, options: CheckVisitOptions): Promise<VisitCheck> {
+  const without = (problem: VisitCheck["problem"]): VisitCheck => ({ visit: null, isBlocked: false, needsProof: true, problem });
+  if (typeof requestId !== "string" || !requestId) return without("missing");
+  try {
+    // The same for every try, so that a try whose answer got lost does not count as the first use.
+    const by = crypto.randomUUID();
+    const response = await ask("POST", `${encodeURIComponent(requestId)}/use`, { use: options.use, by }, options);
+    if (response.status === 404) return without("unknown");
+    if (response.status === 409) return without("used");
+    const visit = (await response.json()) as Visit;
+    if (Date.now() - visit.timestamp > (options.maxAge ?? DEFAULT_MAX_AGE_MS)) return without("too_old");
+    const action = visit.decision?.action;
+    return {
+      visit,
+      isBlocked: action === "block" || visit.verdicts.bot.result,
+      needsProof: action === "challenge",
+      problem: null,
+    };
+  } catch (error) {
+    report(error, options);
+    return without("unavailable");
+  }
+}
+
+/** Tie a visit to an account, such as right after signup, so that rules can count accounts per device. True when it worked. */
+export async function linkVisit(requestId: string, accountId: string, options: VisitOptions): Promise<boolean> {
+  try {
+    return (await ask("PUT", encodeURIComponent(requestId), { linkedId: accountId }, options)).ok;
+  } catch (error) {
+    report(error, options);
+    return false;
+  }
+}
