@@ -31,6 +31,8 @@ export interface VisitVerdicts {
   privacyBrowser: Found & { name: string | null };
   highActivity: Found;
   ipBlocklist: Found;
+  /** Only for visits from an iOS or Android app. */
+  app?: { emulator: boolean; rooted: boolean; hooked: boolean; debugger: boolean };
   velocity?: { distinctIp: Counts; distinctCountry: Counts; events: Counts; visitorsOnIp?: Counts | null };
 }
 
