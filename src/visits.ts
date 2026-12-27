@@ -31,7 +31,7 @@ export interface VisitVerdicts {
   privacyBrowser: Found & { name: string | null };
   highActivity: Found;
   ipBlocklist: Found;
-  velocity?: { distinctIp: Counts; distinctCountry: Counts; events: Counts };
+  velocity?: { distinctIp: Counts; distinctCountry: Counts; events: Counts; visitorsOnIp?: Counts | null };
 }
 
 /** What we know about a visit. Every field: https://docs.fingerprintiq.com/api/events */
