@@ -18,7 +18,8 @@ interface Counts {
 /** https://docs.fingerprintiq.com/api/identify#verdicts */
 export interface VisitVerdicts {
   bot: Found & { probability: number; kind: "crawler" | "automation" | "spoofed_device" | "unknown" | null; name: string | null };
-  vpn: Found & { confidence: number };
+  /** `origin` is where the clock says the visitor is, when `result` is true. */
+  vpn: Found & { confidence: number; origin?: { timezone: string; country: string | null } };
   tor: Found;
   proxy: Found;
   relay: Found;
