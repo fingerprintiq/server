@@ -64,6 +64,15 @@ function signedComponents(config: SentinelConfig, url: URL, request: Request) {
   };
 }
 
+let hasWarned = false;
+
+/** The request goes on without us, so a refused key would only show as an empty dashboard. */
+function warnOnce(reason: string) {
+  if (hasWarned) return;
+  hasWarned = true;
+  console.warn(`[fingerprintiq] Sentinel records nothing. ${reason}`);
+}
+
 export function createSentinel(config: SentinelConfig) {
   const endpoint = config.endpoint ?? DEFAULT_ENDPOINT;
   const timeout = config.timeout ?? DEFAULT_TIMEOUT_MS;
@@ -100,7 +109,12 @@ export function createSentinel(config: SentinelConfig) {
           }),
           signal: controller.signal,
         });
-        if (!response.ok) throw new Error(`Sentinel API error: ${response.status}`);
+        if (!response.ok) {
+          const body = await response.json().catch(() => null) as { error?: string } | null;
+          const reason = body?.error ?? `Our API answered ${response.status}.`;
+          if ((response.status === 401 || response.status === 403) && !config.onError) warnOnce(reason);
+          throw new Error(`Sentinel API error: ${response.status}. ${reason}`);
+        }
         return await response.json() as SentinelResult;
       } finally {
         clearTimeout(timeoutId);

@@ -113,3 +113,47 @@ describe("what the SDK sends", () => {
     }
   });
 });
+
+describe("when our API refuses the key", () => {
+  const refusal = "This key is not switched on for Sentinel. Open API Keys in the dashboard, choose Edit and tick Sentinel.";
+  const request = new Request("https://api.example.com/data");
+
+  /** A process that has not warned yet. */
+  async function start(answer: () => Response) {
+    vi.resetModules();
+    vi.stubGlobal("fetch", async () => answer());
+    const warn = vi.spyOn(console, "warn").mockReturnValue();
+    const [{ createSentinel }, { inspectInBackground }] = await Promise.all([import("../sentinel"), import("../middleware")]);
+    const inspect = (config: Partial<SentinelConfig> = {}) => {
+      const full = { apiKey: "fiq_live_s3cret", ...config };
+      return inspectInBackground(createSentinel(full), full, request);
+    };
+    return { warn, inspect };
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it("says once what is wrong and what to do, without the key", async () => {
+    const { warn, inspect } = await start(() => Response.json({ error: refusal }, { status: 403 }));
+    await inspect();
+    await inspect();
+    expect(warn.mock.calls).toEqual([[`[fingerprintiq] Sentinel records nothing. ${refusal}`]]);
+  });
+
+  it("copes with an answer that is not ours", async () => {
+    const { warn, inspect } = await start(() => new Response("<html>", { status: 401 }));
+    await inspect();
+    expect(warn).toHaveBeenCalledWith("[fingerprintiq] Sentinel records nothing. Our API answered 401.");
+  });
+
+  it("tells onError instead, and stays silent when we are down", async () => {
+    const refused = await start(() => Response.json({ error: refusal }, { status: 403 }));
+    const onError = vi.fn();
+    await refused.inspect({ onError });
+    expect(onError.mock.calls[0]![0]).toMatchObject({ message: `Sentinel API error: 403. ${refusal}` });
+    expect(refused.warn).not.toHaveBeenCalled();
+
+    const down = await start(() => new Response(null, { status: 503 }));
+    await down.inspect();
+    expect(down.warn).not.toHaveBeenCalled();
+  });
+});

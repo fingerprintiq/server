@@ -52,7 +52,8 @@ export interface Visit {
   confidence: number;
   botProbability: number;
   verdicts: VisitVerdicts;
-  agent: { name: string; identity: string } | null;
+  /** The AI agent or crawler that this visit is or says it is. `verified`: a signature or the operator's own address list proves it. */
+  agent: { name: string; identity: "signed" | "ip_verified" | "declared" | "contradicted"; verified: boolean } | null;
   /** What your rules say. Null when none matched. */
   decision: { action: "allow" | "flag" | "challenge" | "block"; ruleId: string; ruleName: string; reasons: string[] } | null;
   ip: string | null;
@@ -129,7 +130,7 @@ const report = (error: unknown, { onError = console.error }: VisitOptions) => on
  * @example
  * ```typescript
  * const { visit, isBlocked, needsProof } = await checkVisit(body.requestId, {
- *   secretKey: process.env.FINGERPRINTIQ_API_KEY!,
+ *   secretKey: process.env.FINGERPRINTIQ_SECRET_KEY!,
  *   use: "signup",
  * });
  * if (isBlocked) return new Response("We could not create this account.", { status: 403 });

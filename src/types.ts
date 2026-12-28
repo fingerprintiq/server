@@ -29,6 +29,7 @@ export interface SentinelConfig {
    */
   clientIp?: (request: Request) => string | null | undefined;
   onResult?: (result: SentinelResult, request: Request) => void | Promise<void>;
+  /** Called when we could not label a request. Without it, a refused API key is logged once and the rest is silent. */
   onError?: (error: unknown, request: Request) => void | Promise<void>;
 }
 

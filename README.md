@@ -43,7 +43,7 @@ The page sends the `requestId` that `identify()` gave it. Before you act on it, 
 ```typescript
 import { checkVisit, linkVisit } from '@fingerprintiq/server';
 
-const secretKey = process.env.FINGERPRINTIQ_API_KEY!; // fiq_secret_...
+const secretKey = process.env.FINGERPRINTIQ_SECRET_KEY!; // fiq_secret_...
 
 const { visit, isBlocked, needsProof } = await checkVisit(body.requestId, { secretKey, use: 'signup' });
 if (isBlocked) return new Response('We could not create this account.', { status: 403 });
@@ -104,6 +104,8 @@ app.get('/api/data', (req, res) => {
 ```
 
 By default, middleware runs in background mode so FingerprintIQ never adds network latency to the customer request path. Use blocking mode only when you need the result before returning a response.
+
+The key must have **Sentinel** ticked under API Keys in the dashboard. When our API refuses the key, your requests go on and one warning in the log says why. Pass `onError: (error, request) => {}` to handle errors yourself.
 
 ## Performance Controls
 
