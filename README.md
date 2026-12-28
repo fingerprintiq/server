@@ -143,12 +143,15 @@ app.use('/protected/*', sentinel({
 
 app.get('/protected/data', (c) => {
   const caller = c.get('sentinel');
-  if (caller?.callerType === 'BOT_SCRAPER') {
+  // An agent that is not who it says, or a script that drives a browser
+  if (caller?.agent?.contradicted || caller?.callerType === 'BROWSER_AUTOMATED') {
     return c.json({ error: 'blocked' }, 403);
   }
   return c.json({ ok: true });
 });
 ```
+
+Never refuse all of `BOT_SCRAPER`: Googlebot and the link previews of Slack are in it.
 
 Both middlewares share the same classification engine. Background mode keeps API handlers fast; blocking mode sets `c.get('sentinel')` / `req.sentinel` for inline enforcement.
 
@@ -170,7 +173,7 @@ if (agent?.contradicted) {
 }
 ```
 
-`agent.identity` has the same answer in one word: `signed`, `ip_verified`, `declared` or `contradicted`. `agent.summary` explains it in a sentence, and `agent.evidence` lists what was checked. All reasons are in the [Sentinel guide](https://docs.fingerprintiq.com/guides/sentinel#reasons).
+`agent.identity` has the same answer in one word: `signed`, `ip_verified`, `declared` or `contradicted`. `agent.summary` explains it in a sentence, and `agent.evidence` lists what was checked. All reasons are in the [Sentinel guide](https://docs.fingerprintiq.com/guides/verified-agents#reasons).
 
 | `verification` | What was checked |
 |------|-------------|
