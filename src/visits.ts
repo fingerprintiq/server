@@ -85,7 +85,7 @@ export interface CheckVisitOptions extends VisitOptions {
 export interface VisitCheck {
   /** Null when there is a `problem`. */
   visit: Visit | null;
-  /** One of your rules says block, or it is a bot. */
+  /** One of your rules says block, or it is a bot. Also when the visit was used before or is too old. */
   isBlocked: boolean;
   /** A rule says challenge, or there is a `problem`. Ask for a confirmed email, a code or the like. */
   needsProof: boolean;
@@ -137,20 +137,24 @@ const report = (error: unknown, { onError = console.error }: VisitOptions) => on
  * ```
  */
 export async function checkVisit(requestId: unknown, options: CheckVisitOptions): Promise<VisitCheck> {
-  const without = (problem: VisitCheck["problem"]): VisitCheck => ({ visit: null, isBlocked: false, needsProof: true, problem });
+  const without = (problem: VisitCheck["problem"], isBlocked = false): VisitCheck => ({ visit: null, isBlocked, needsProof: true, problem });
   if (typeof requestId !== "string" || !requestId) return without("missing");
   try {
     // The same for every try, so that a try whose answer got lost does not count as the first use.
     const by = crypto.randomUUID();
     const response = await ask("POST", `${encodeURIComponent(requestId)}/use`, { use: options.use, by }, options);
     if (response.status === 404) return without("unknown");
-    if (response.status === 409) return without("used");
+    if (response.status === 409) {
+      const { problem, isBlocked } = (await response.json().catch(() => ({}))) as { problem?: string; isBlocked?: boolean };
+      return without(problem === "too_old" ? "too_old" : "used", isBlocked === true);
+    }
     const visit = (await response.json()) as Visit;
-    if (Date.now() - visit.timestamp > (options.maxAge ?? DEFAULT_MAX_AGE_MS)) return without("too_old");
     const action = visit.decision?.action;
+    const isBlocked = action === "block" || visit.verdicts.bot.result;
+    if (Date.now() - visit.timestamp > (options.maxAge ?? DEFAULT_MAX_AGE_MS)) return without("too_old", isBlocked);
     return {
       visit,
-      isBlocked: action === "block" || visit.verdicts.bot.result,
+      isBlocked,
       needsProof: action === "challenge",
       problem: null,
     };

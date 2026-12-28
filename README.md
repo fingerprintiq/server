@@ -52,7 +52,7 @@ const account = await createAccount({ email: body.email, mustConfirmEmail: needs
 if (visit) await linkVisit(visit.requestId, account.id, { secretKey }); // rules can now count accounts per device
 ```
 
-- `isBlocked`: it is a bot, or one of your rules says block.
+- `isBlocked`: it is a bot, or one of your rules says block. It stays `true` when the same visit is sent again.
 - `needsProof`: a rule says challenge, or there is no visit to look at. `problem` says why: `missing`, `unknown`, `used`, `too_old` or `unavailable`.
 
 A `requestId` is good for one signup, for 5 minutes. `checkVisit` tries again when the visit is not saved yet, never throws, and never blocks anybody because we could not be reached.
