@@ -9,6 +9,7 @@ export type WebhookEventName =
   | "sybil.detected"
   | "wallet.connected"
   | "anomaly.detected"
+  | "traffic.stopped"
   | "test";
 
 export interface WebhookDecision {
