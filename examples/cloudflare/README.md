@@ -3,7 +3,7 @@
 A signup form that refuses bots, asks for proof when you are not sure, and locks nobody out. It runs without an account at FingerprintIQ.
 
 ```bash
-npm create cloudflare@latest my-app -- --template=fingerprintiq/server/examples/cloudflare
+npx giget@latest gh:fingerprintiq/server/examples/cloudflare my-app --install
 cd my-app
 npm run dev
 ```

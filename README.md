@@ -21,7 +21,7 @@ npm install @fingerprintiq/server
 A Cloudflare Worker with a signup form that refuses bots and locks nobody out. It runs without an account at FingerprintIQ:
 
 ```bash
-npm create cloudflare@latest my-app -- --template=fingerprintiq/server/examples/cloudflare
+npx giget@latest gh:fingerprintiq/server/examples/cloudflare my-app --install
 ```
 
 ## Quick Start (Hono)
