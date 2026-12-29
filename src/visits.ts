@@ -96,6 +96,9 @@ export interface VisitCheck {
   problem: "missing" | "unknown" | "used" | "too_old" | "unavailable" | null;
 }
 
+/** Whether we could have given out this ID. The rest is unknown without asking, so nobody can send one that looks like an outage of ours. */
+const isRequestId = (id: string) => /^[\w-]{1,100}$/.test(id);
+
 /** One answer from us, or an error after the last try. */
 async function ask(method: string, path: string, body: object, { secretKey, endpoint = DEFAULT_ENDPOINT, timeout = DEFAULT_TIMEOUT_MS }: VisitOptions): Promise<Response> {
   for (let tries = 1; ; tries++) {
@@ -139,6 +142,7 @@ const report = (error: unknown, { onError = console.error }: VisitOptions) => on
 export async function checkVisit(requestId: unknown, options: CheckVisitOptions): Promise<VisitCheck> {
   const without = (problem: VisitCheck["problem"], isBlocked = false): VisitCheck => ({ visit: null, isBlocked, needsProof: true, problem });
   if (typeof requestId !== "string" || !requestId) return without("missing");
+  if (!isRequestId(requestId)) return without("unknown");
   try {
     // The same for every try, so that a try whose answer got lost does not count as the first use.
     const by = crypto.randomUUID();
@@ -166,6 +170,7 @@ export async function checkVisit(requestId: unknown, options: CheckVisitOptions)
 
 /** Tie a visit to an account, such as right after signup, so that rules can count accounts per device. True when it worked. */
 export async function linkVisit(requestId: string, accountId: string, options: VisitOptions): Promise<boolean> {
+  if (!isRequestId(requestId)) return false;
   try {
     return (await ask("PUT", encodeURIComponent(requestId), { linkedId: accountId }, options)).ok;
   } catch (error) {
