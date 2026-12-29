@@ -58,6 +58,8 @@ export interface Visit {
   decision: { action: "allow" | "flag" | "challenge" | "block"; ruleId: string; ruleName: string; reasons: string[] } | null;
   ip: string | null;
   country: string | null;
+  /** The browser is `App` in an app. A name we do not know is null, and so is all of it for visits before 30 December 2026. */
+  device?: { browser: string | null; os: string | null; type: "desktop" | "mobile" | "tablet" } | null;
   url: string | null;
   referrer: string | null;
   /** Unix milliseconds. */
