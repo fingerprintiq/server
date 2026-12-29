@@ -16,6 +16,14 @@ Server-side request fingerprinting middleware. Classify every API caller as a br
 npm install @fingerprintiq/server
 ```
 
+## Start from a finished app
+
+A Cloudflare Worker with a signup form that refuses bots and locks nobody out. It runs without an account at FingerprintIQ:
+
+```bash
+npm create cloudflare@latest my-app -- --template=fingerprintiq/server/examples/cloudflare
+```
+
 ## Quick Start (Hono)
 
 ```typescript

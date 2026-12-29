@@ -1,0 +1,2 @@
+# This one works for everybody, without an account. Your own is on https://fingerprintiq.com/dashboard/api-keys
+FINGERPRINTIQ_SECRET_KEY=fiq_secret_test

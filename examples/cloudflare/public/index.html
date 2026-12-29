@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign up</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/page.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Sign up</h1>
+      <form>
+        <label>Email <input type="email" name="email" required /></label>
+        <button>Sign up</button>
+        <p role="status"></p>
+      </form>
+
+      <nav aria-label="Test visitors">
+        <h2>Send it as</h2>
+        <ul>
+          <li><button value="fiq_test_person" aria-pressed="true">A person</button> <span>The account opens</span></li>
+          <li><button value="fiq_test_bot" aria-pressed="false">A bot</button> <span><code>isBlocked</code> No account is made</span></li>
+          <li><button value="fiq_test_challenge" aria-pressed="false">A person your rule asks for proof</button> <span><code>needsProof</code> The account waits for the email link</span></li>
+          <li><button value="fiq_test_down" aria-pressed="false">A person whose ad blocker stops us</button> <span><code>needsProof</code> The account waits for the email link</span></li>
+        </ul>
+      </nav>
+    </main>
+    <script type="module" src="/page.js"></script>
+  </body>
+</html>

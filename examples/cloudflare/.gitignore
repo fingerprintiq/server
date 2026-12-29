@@ -1,0 +1,7 @@
+/node_modules
+/public/page.js
+.wrangler
+.dev.vars
+.env
+worker-configuration.d.ts
+.DS_Store

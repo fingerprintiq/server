@@ -1,0 +1,26 @@
+{
+  "name": "fingerprintiq-cloudflare",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "build:page": "esbuild src/page.ts --bundle --minify --format=esm --outfile=public/page.js",
+    "typecheck": "wrangler types && tsc"
+  },
+  "dependencies": {
+    "@fingerprintiq/js": "^0.10.0",
+    "@fingerprintiq/server": "^0.7.2",
+    "hono": "^5.0.6"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "FINGERPRINTIQ_SECRET_KEY": { "description": "Your secret key from fingerprintiq.com/dashboard/api-keys. Keep `fiq_secret_test` to try it without an account." }
+    }
+  }
+}
