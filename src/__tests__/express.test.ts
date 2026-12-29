@@ -12,7 +12,7 @@ import { sentinel } from "../express";
 
 function listen(app: express.Express): Promise<{ url: string; close: () => void }> {
   return new Promise((resolve) => {
-    const server = app.listen(0, () => {
+    const server = app.listen(0, "127.0.0.1", () => {
       const { port } = server.address() as AddressInfo;
       resolve({
         url: `http://127.0.0.1:${port}`,

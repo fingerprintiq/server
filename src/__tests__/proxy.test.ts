@@ -9,14 +9,19 @@ import { createProxy } from "../proxy";
 const realFetch = globalThis.fetch;
 afterEach(() => vi.unstubAllGlobals());
 
+async function listen(site: express.Express) {
+  const server = site.listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  return { server, port: (server.address() as AddressInfo).port };
+}
+
 async function visit(site: express.Express, headers: Record<string, string> = {}) {
   const sent: Array<{ url: string; init: RequestInit }> = [];
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     sent.push({ url, init });
     return Response.json({ visitorId: "iq_1" }, { headers: { "x-fiq-visitor-token": "fiq1.iq_1.mac", "x-internal": "1" } });
   });
-  const server = site.listen(0);
-  const { port } = server.address() as AddressInfo;
+  const { server, port } = await listen(site);
   const response = await realFetch(`http://127.0.0.1:${port}/visit/v1/identify`, {
     method: "POST", body: '{"signals":{}}',
     headers: { "content-type": "application/json", "x-api-key": "fiq_live_0123456789abcdef", cookie: "session=1", "x-forwarded-for": "203.0.113.11", ...headers },
@@ -65,8 +70,7 @@ describe("proxy for Express", () => {
 
   it("refuses a body that no browser SDK sends", async () => {
     const site = createSite();
-    const server = site.listen(0);
-    const { port } = server.address() as AddressInfo;
+    const { server, port } = await listen(site);
     const answer = await realFetch(`http://127.0.0.1:${port}/visit/v1/identify`, { method: "POST", body: "x".repeat(300_000) });
     expect(answer.status).toBe(413);
     server.close();
