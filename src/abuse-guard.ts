@@ -61,7 +61,10 @@ export type AbuseGuardReason =
   | "upstream_unavailable"
   | "store_error";
 
-export type HeaderSource = Headers | Record<string, string | string[] | undefined>;
+export type HeaderSource =
+  | Headers
+  | readonly (readonly [string, string])[]
+  | Record<string, string | string[] | undefined>;
 
 export type PathMatcher = string | RegExp;
 
@@ -229,6 +232,13 @@ function getHeader(source: HeaderSource | undefined, name: string): string | und
     return value && value.trim() ? value.trim() : undefined;
   }
   const target = name.toLowerCase();
+  if (Array.isArray(source)) {
+    for (const entry of source) {
+      if (!Array.isArray(entry) || typeof entry[0] !== "string" || typeof entry[1] !== "string") continue;
+      if (entry[0].toLowerCase() === target && entry[1].trim()) return entry[1].trim();
+    }
+    return undefined;
+  }
   for (const [key, value] of Object.entries(source)) {
     if (key.toLowerCase() !== target || value === undefined) continue;
     const raw = Array.isArray(value) ? value[0] : value;
