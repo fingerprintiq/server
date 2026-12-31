@@ -1,6 +1,6 @@
 {
   "name": "@fingerprintiq/server",
-  "version": "0.7.4",
+  "version": "0.8.0",
   "description": "Server-side request fingerprinting middleware — classify API callers as browsers, AI agents, CLI tools, or bots",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -27,9 +27,14 @@
       "require": "./dist/proxy.js"
     },
     "./better-auth": {
-      "types": "./dist/better-auth.d.ts",
-      "import": "./dist/better-auth.mjs",
-      "require": "./dist/better-auth.js"
+      "import": {
+        "types": "./dist/better-auth.d.mts",
+        "default": "./dist/better-auth.mjs"
+      },
+      "require": {
+        "types": "./dist/better-auth.d.ts",
+        "default": "./dist/better-auth.js"
+      }
     }
   },
   "files": [
@@ -45,10 +50,14 @@
     "prepublishOnly": "pnpm build"
   },
   "peerDependencies": {
+    "better-auth": ">=1.2.0",
     "express": ">=4.0.0",
     "hono": ">=4.0.0"
   },
   "peerDependenciesMeta": {
+    "better-auth": {
+      "optional": true
+    },
     "hono": {
       "optional": true
     },
@@ -60,6 +69,7 @@
     "@types/express": "^5.0.6",
     "@types/node": "^20.19.39",
     "@vitest/coverage-v8": "^4.1.4",
+    "better-auth": "^1.7.32",
     "express": "^5.2.1",
     "hono": "^4.0.0",
     "tsup": "^8.0.0",

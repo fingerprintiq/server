@@ -12,5 +12,5 @@ export default defineConfig({
   dts: true,
   clean: true,
   minify: false,
-  external: ["hono", "express"],
+  external: ["better-auth", "hono", "express"],
 });

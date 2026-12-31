@@ -65,55 +65,60 @@ if (visit) await linkVisit(visit.requestId, account.id, { secretKey }); // rules
 
 A `requestId` is good for one signup, for 5 minutes. `checkVisit` tries again when the visit is not saved yet, never throws, and never blocks anybody because we could not be reached.
 
-## Stop signup and free-trial abuse
+## Better Auth
 
-When you want one guard in front of signup or free-trial routes, use `createBetterAuthFingerprintPlugin`, `honoAbuseGuard`, or `evaluateAbuseGuard`. All three call `checkVisit`, inspect bot, automation, and tampering verdicts (plus optional incognito, VPN, and disposable checks), and let you pass a `visitorStore` callback to cap signups per `visitorId`.
-
-By default, `failOpen` is `true`, so an upstream timeout or 5xx error marks `needsProof: true` instead of locking out real users.
-
-### Better Auth
-
-No extra peer dependency is required. Pass `createBetterAuthFingerprintPlugin` into `betterAuth({ plugins: [...] })` and send the browser SDK's `requestId` in the `x-fingerprintiq-request-id` header or JSON body:
+One plugin refuses bots at signup and ties each new account to its device:
 
 ```typescript
 import { betterAuth } from 'better-auth';
-import { createBetterAuthFingerprintPlugin } from '@fingerprintiq/server/better-auth';
+import { fingerprintiq } from '@fingerprintiq/server/better-auth';
 
 export const auth = betterAuth({
-  database,
-  plugins: [
-    createBetterAuthFingerprintPlugin({
-      secretKey: process.env.FINGERPRINTIQ_SECRET_KEY!,
-      visitorStore: async ({ visitorId, windowMs }) => countRecentSignups(visitorId, windowMs),
-    }),
-  ],
+  emailAndPassword: { enabled: true },
+  plugins: [fingerprintiq({ secretKey: process.env.FINGERPRINTIQ_SECRET_KEY! })],
 });
 ```
 
-By default the plugin runs on `/sign-up/email` and `/sign-up`, returns a `403` JSON response when a request is blocked, and attaches the verified guard decision to `ctx.context.fingerprintiq` for downstream hooks. Pass `paths` to guard other routes, `maxSignupsPerVisitor` to change the cap (default `1`), or `requireRequestId: true` to reject requests that omit the ID.
-
-### Hono
-
-Stop free-trial and LLM credit abuse on Cloudflare Workers or Hono APIs in 5 lines:
+In the page, look at the browser when somebody submits the form, and send the `requestId` along:
 
 ```typescript
-import { Hono } from 'hono';
-import { honoAbuseGuard } from '@fingerprintiq/server/hono';
+// An ad blocker may stop this. Send the form anyway, and show what the server says.
+const visitor = await fiq.identify({ complete: true }).catch(() => null);
+const { error } = await authClient.signUp.email({ name, email, password }, {
+  headers: { 'x-fingerprintiq-request-id': visitor?.requestId ?? '' },
+});
+if (error) show(error.message);
+```
 
-const app = new Hono();
+To stop many accounts from one person, add the rule "Accounts on this device" in the [dashboard](https://fingerprintiq.com/dashboard/rules).
 
-app.use('/api/signup', honoAbuseGuard({
-  secretKey: process.env.FINGERPRINTIQ_SECRET_KEY!,
-  visitorStore: async ({ visitorId, windowMs }) => countRecentSignups(visitorId, windowMs),
-}));
+| Option | |
+|---|---|
+| `requireVisit` | Refuse a signup by email and password, or a guest account, without a visit or with one that was used before. Default `true`. For emails that must be confirmed (`requireEmailVerification`) it is `false`, because then the email is the proof |
+| `userFields` | What to save with the new user: `({ needsProof }) => ({ needsProof })`. Declare each field under `user.additionalFields` |
+| `maxAge`, `timeout`, `onError` | As in `checkVisit` |
 
-app.post('/api/signup', (c) => {
-  const guard = c.get('abuseGuard');
-  return c.json({ ok: true, visitorId: guard?.visitorId, needsProof: guard?.needsProof });
+- A short password or a taken email uses no visit up.
+- When we are down, or the visits of your plan are used up, the signup goes on.
+- A refused signup gets a `403` with the code `VISIT_BLOCKED` or `VISIT_MISSING`. With `requireEmailVerification`, Better Auth 1.7 answers it like any other signup, so that nobody learns which emails have an account. It makes no account and sends no email.
+- Signups with a one-time code are checked too when the page sends the header. Google and the like send people back by a link, without it. For those, call `identify({ linkedId: user.id })` on the first page after the sign-in.
+
+Works with Better Auth 1.2 and later.
+
+## Guard a route in Hono
+
+For whatever costs you money: a free trial, an AI answer, a text message.
+
+```typescript
+import { visitGuard } from '@fingerprintiq/server/hono';
+
+app.post('/api/trial', visitGuard({ secretKey, use: 'trial' }), (c) => {
+  const { visit } = c.get('visitCheck');
+  return c.json({ visitorId: visit?.visitorId });
 });
 ```
 
-For custom frameworks, call `evaluateAbuseGuard` or `createAbuseGuard` directly from `@fingerprintiq/server`. Both accept an `onDecision` hook for logging every allow, challenge, and block verdict.
+It reads the `requestId` from the header `x-fingerprintiq-request-id`. Bots, rules that block, and requests without a fresh visit get a `403`. Pass `requireVisit: false` to let the last ones through and ask them for proof yourself.
 
 ## Identify through your own domain
 

@@ -170,6 +170,31 @@ export async function checkVisit(requestId: unknown, options: CheckVisitOptions)
   }
 }
 
+/**
+ * False when no page gets a visit ID now, because of us: the month of your plan
+ * is used up, or we are down. Then a missing ID says nothing about the visitor.
+ */
+export async function canIdentify(options: VisitOptions): Promise<boolean> {
+  const { secretKey, endpoint = DEFAULT_ENDPOINT, timeout = DEFAULT_TIMEOUT_MS } = options;
+  try {
+    const response = await fetch(`${endpoint.replace(/\/$/, "")}/v1/identify/status`, {
+      headers: { Authorization: `Bearer ${secretKey}` },
+      signal: AbortSignal.timeout(timeout),
+    });
+    // We are up, only asked too often. Whoever sends many signups must not get in with that.
+    if (response.status === 429) return true;
+    if (!response.ok) throw new Error(`FingerprintIQ answered ${response.status}: ${(await response.text()).slice(0, 200)}`);
+    const { isAvailable, problem } = (await response.json()) as { isAvailable: boolean; problem: string | null };
+    if (isAvailable) return true;
+    throw new Error(problem === "month_used_up"
+      ? "FingerprintIQ: the visits of your plan are used up, so everybody gets in unchecked. See https://fingerprintiq.com/dashboard/plan"
+      : "FingerprintIQ has an outage, so everybody gets in unchecked.");
+  } catch (error) {
+    report(error, options);
+    return false;
+  }
+}
+
 /** Tie a visit to an account, such as right after signup, so that rules can count accounts per device. True when it worked. */
 export async function linkVisit(requestId: string, accountId: string, options: VisitOptions): Promise<boolean> {
   if (!isRequestId(requestId)) return false;
