@@ -2,6 +2,7 @@ import type { Context, Next } from "hono";
 import type { SentinelConfig, SentinelResult } from "./types";
 import { createSentinel } from "./sentinel";
 import { inspectBlocking, inspectInBackground } from "./middleware";
+import { honoAbuseGuard, type AbuseGuardResult, type HonoAbuseGuardConfig } from "./abuse-guard";
 
 interface WaitUntilContext {
   executionCtx?: {
@@ -46,4 +47,6 @@ export function sentinel(config: SentinelConfig) {
   };
 }
 
+export { honoAbuseGuard };
+export type { AbuseGuardResult, HonoAbuseGuardConfig };
 export type { SentinelConfig, SentinelResult } from "./types";

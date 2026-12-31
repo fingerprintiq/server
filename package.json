@@ -25,6 +25,11 @@
       "types": "./dist/proxy.d.ts",
       "import": "./dist/proxy.mjs",
       "require": "./dist/proxy.js"
+    },
+    "./better-auth": {
+      "types": "./dist/better-auth.d.ts",
+      "import": "./dist/better-auth.mjs",
+      "require": "./dist/better-auth.js"
     }
   },
   "files": [
@@ -71,7 +76,10 @@
     "ai-agent",
     "caller-classification",
     "hono",
-    "express"
+    "express",
+    "better-auth",
+    "anti-abuse",
+    "trial-abuse"
   ],
   "author": "FingerprintIQ <hello@fingerprintiq.com> (https://fingerprintiq.com)",
   "homepage": "https://fingerprintiq.com",

@@ -65,6 +65,56 @@ if (visit) await linkVisit(visit.requestId, account.id, { secretKey }); // rules
 
 A `requestId` is good for one signup, for 5 minutes. `checkVisit` tries again when the visit is not saved yet, never throws, and never blocks anybody because we could not be reached.
 
+## Stop signup and free-trial abuse
+
+When you want one guard in front of signup or free-trial routes, use `createBetterAuthFingerprintPlugin`, `honoAbuseGuard`, or `evaluateAbuseGuard`. All three call `checkVisit`, inspect bot, automation, and tampering verdicts (plus optional incognito, VPN, and disposable checks), and let you pass a `visitorStore` callback to cap signups per `visitorId`.
+
+By default, `failOpen` is `true`, so an upstream timeout or 5xx error marks `needsProof: true` instead of locking out real users.
+
+### Better Auth
+
+No extra peer dependency is required. Pass `createBetterAuthFingerprintPlugin` into `betterAuth({ plugins: [...] })` and send the browser SDK's `requestId` in the `x-fingerprintiq-request-id` header or JSON body:
+
+```typescript
+import { betterAuth } from 'better-auth';
+import { createBetterAuthFingerprintPlugin } from '@fingerprintiq/server/better-auth';
+
+export const auth = betterAuth({
+  database,
+  plugins: [
+    createBetterAuthFingerprintPlugin({
+      secretKey: process.env.FINGERPRINTIQ_SECRET_KEY!,
+      visitorStore: async ({ visitorId, windowMs }) => countRecentSignups(visitorId, windowMs),
+    }),
+  ],
+});
+```
+
+By default the plugin runs on `/sign-up/email` and `/sign-up`, returns a `403` JSON response when a request is blocked, and attaches the verified guard decision to `ctx.context.fingerprintiq` for downstream hooks. Pass `paths` to guard other routes, `maxSignupsPerVisitor` to change the cap (default `1`), or `requireRequestId: true` to reject requests that omit the ID.
+
+### Hono
+
+Stop free-trial and LLM credit abuse on Cloudflare Workers or Hono APIs in 5 lines:
+
+```typescript
+import { Hono } from 'hono';
+import { honoAbuseGuard } from '@fingerprintiq/server/hono';
+
+const app = new Hono();
+
+app.use('/api/signup', honoAbuseGuard({
+  secretKey: process.env.FINGERPRINTIQ_SECRET_KEY!,
+  visitorStore: async ({ visitorId, windowMs }) => countRecentSignups(visitorId, windowMs),
+}));
+
+app.post('/api/signup', (c) => {
+  const guard = c.get('abuseGuard');
+  return c.json({ ok: true, visitorId: guard?.visitorId, needsProof: guard?.needsProof });
+});
+```
+
+For custom frameworks, call `evaluateAbuseGuard` or `createAbuseGuard` directly from `@fingerprintiq/server`. Both accept an `onDecision` hook for logging every allow, challenge, and block verdict.
+
 ## Identify through your own domain
 
 Serves the browser SDK's calls from a path on your site, so ad blockers let them pass and Safari keeps the visitor token for up to 400 days.

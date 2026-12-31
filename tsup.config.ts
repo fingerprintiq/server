@@ -6,6 +6,7 @@ export default defineConfig({
     hono: "src/hono.ts",
     express: "src/express.ts",
     proxy: "src/proxy.ts",
+    "better-auth": "src/better-auth.ts",
   },
   format: ["cjs", "esm"],
   dts: true,
