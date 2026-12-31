@@ -24,6 +24,12 @@ A Cloudflare Worker with a signup form that refuses bots and locks nobody out. I
 npx giget@latest gh:fingerprintiq/server/examples/cloudflare my-app --install
 ```
 
+The same with accounts by Better Auth, and a trial that waits for a code when you are not sure:
+
+```bash
+npx giget@latest gh:fingerprintiq/server/examples/better-auth my-app --install
+```
+
 ## Quick Start (Hono)
 
 ```typescript

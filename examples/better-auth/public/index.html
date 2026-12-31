@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Start your free trial</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/page.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Start your free trial</h1>
+      <form>
+        <label>Email <input type="email" name="email" autocomplete="email" required /></label>
+        <label>Password <input type="password" name="password" autocomplete="new-password" minlength="8" required /></label>
+        <button>Sign up</button>
+      </form>
+      <form hidden>
+        <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required /></label>
+        <button>Continue</button>
+      </form>
+      <p role="status"></p>
+
+      <nav aria-label="Test visitors">
+        <h2>Sign up as</h2>
+        <ul>
+          <li><button value="fiq_test_person" aria-pressed="true">A person</button> <span>The trial opens at once</span></li>
+          <li><button value="fiq_test_bot" aria-pressed="false">A bot</button> <span>No account is made</span></li>
+          <li><button value="fiq_test_challenge" aria-pressed="false">A person your rule asks for proof</button> <span>The trial waits for a code. It is in your terminal</span></li>
+          <li><button value="fiq_test_down" aria-pressed="false">A person we could not check</button> <span>The trial waits for a code too</span></li>
+        </ul>
+      </nav>
+    </main>
+    <script type="module" src="/page.js"></script>
+  </body>
+</html>
