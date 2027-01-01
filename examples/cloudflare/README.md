@@ -8,7 +8,7 @@ cd my-app
 npm run dev
 ```
 
-Send the form as a person, a bot, or somebody with an ad blocker.
+Open [localhost:8787](http://localhost:8787), and send the form as a person, a bot, or somebody with an ad blocker. Ctrl+C in the terminal stops it.
 
 | File | What it does |
 |---|---|

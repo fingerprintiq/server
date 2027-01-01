@@ -8,7 +8,7 @@ cd my-app
 npm run dev
 ```
 
-Sign up as a person, a bot, or somebody that your rule asks for proof. The codes are in your terminal.
+Open [localhost:8787](http://localhost:8787), and sign up as a person, a bot, or somebody that your rule asks for proof. The codes are in your terminal. Ctrl+C there stops it.
 
 | File | What it does |
 |---|---|
